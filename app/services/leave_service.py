@@ -97,7 +97,7 @@ def apply_transition(current_status: str, new_status: str) -> str:
 
 def validate_new_leave_request(
     *,
-    db: "Session",
+    db: Session,
     employee_id: int,
     leave_type: str,
     start: date,

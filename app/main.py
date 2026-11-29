@@ -318,6 +318,84 @@ def patch_employee(emp_id: int, payload: EmployeePatch, db: Session = Depends(ge
 
 
 # ---------------------------------------------------------------------------
+# Leave Requests UI
+# ---------------------------------------------------------------------------
+
+@app.get("/leave-requests", response_class=HTMLResponse, tags=["ui"])
+def leave_requests_list(
+    request: Request,
+    q: str | None = None,
+    status: str | None = None,
+    type: str | None = None,
+    employee_id: int | None = None,
+    sort: str | None = None,
+    page: int = 1,
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    from app.models import Employee, LeaveRequest
+
+    page_size = 20
+    query = db.query(LeaveRequest)
+    if q:
+        like = f"%{q}%"
+        query = query.filter(LeaveRequest.reason.ilike(like))
+    if status:
+        query = query.filter(LeaveRequest.status == status)
+    if type:
+        query = query.filter(LeaveRequest.type == type)
+    if employee_id is not None:
+        query = query.filter(LeaveRequest.employee_id == employee_id)
+    if sort:
+        col = sort.lstrip("-")
+        col_attr = getattr(LeaveRequest, col, None)
+        if col_attr is not None:
+            query = query.order_by(col_attr.desc() if sort.startswith("-") else col_attr)
+    total = query.count()
+    offset = (max(page, 1) - 1) * page_size
+    leave_requests = query.offset(offset).limit(page_size).all()
+
+    # Build employee lookup for display
+    emp_ids = {lr.employee_id for lr in leave_requests}
+    employees_map = {}
+    if emp_ids:
+        emps = db.query(Employee).filter(Employee.id.in_(emp_ids)).all()
+        employees_map = {e.id: e for e in emps}
+
+    return templates.TemplateResponse(
+        request,
+        "leave_requests/list.html",
+        {
+            "page": "leave-requests",
+            "leave_requests": leave_requests,
+            "employees_map": employees_map,
+            "q": q or "",
+            "status": status or "",
+            "type": type or "",
+            "employee_id": employee_id or "",
+            "sort": sort or "",
+            "current_page": page,
+            "total": total,
+            "page_size": page_size,
+        },
+    )
+
+
+@app.get("/leave-requests/{lr_id}", response_class=HTMLResponse, tags=["ui"])
+def leave_request_detail(lr_id: int, request: Request, db: Session = Depends(get_db)):  # noqa: B008
+    from app.models import Employee, LeaveRequest
+
+    lr = db.get(LeaveRequest, lr_id)
+    if lr is None:
+        raise HTTPException(status_code=404, detail="Leave request not found")
+    emp = db.get(Employee, lr.employee_id)
+    return templates.TemplateResponse(
+        request,
+        "leave_requests/detail.html",
+        {"page": "leave-requests", "lr": lr, "emp": emp},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Leave Requests API
 # ---------------------------------------------------------------------------
 

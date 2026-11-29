@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Abwesenheitsanträge – LeaveGate{% endblock %}
+{% block page_title %}Abwesenheitsanträge{% endblock %}
+
+{% block content %}
+<section aria-labelledby="leave-requests-heading">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+    <h2 id="leave-requests-heading" style="font-size:1.1rem;font-weight:600;">Anträge</h2>
+  </div>
+
+  <!-- Filter form – parameters are preserved in URL -->
+  <form method="get" action="/leave-requests"
+        style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px;"
+        data-testid="leave-request-filter-form">
+
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label for="filter-q" style="font-size:0.8rem;font-weight:500;color:var(--text-muted);">Suche</label>
+      <input
+        type="search"
+        id="filter-q"
+        name="q"
+        value="{{ q }}"
+        placeholder="Begründung …"
+        data-testid="filter-q"
+        style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-surface);color:var(--text);font-size:0.9rem;"
+        aria-label="Suche in Begründung"
+      />
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label for="filter-status" style="font-size:0.8rem;font-weight:500;color:var(--text-muted);">Status</label>
+      <select
+        id="filter-status"
+        name="status"
+        data-testid="filter-status"
+        style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-surface);color:var(--text);font-size:0.9rem;"
+        aria-label="Status filtern"
+      >
+        <option value="">Alle Status</option>
+        <option value="draft" {% if status == 'draft' %}selected{% endif %}>Entwurf</option>
+        <option value="submitted" {% if status == 'submitted' %}selected{% endif %}>Eingereicht</option>
+        <option value="approved" {% if status == 'approved' %}selected{% endif %}>Genehmigt</option>
+        <option value="rejected" {% if status == 'rejected' %}selected{% endif %}>Abgelehnt</option>
+        <option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>Storniert</option>
+      </select>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label for="filter-type" style="font-size:0.8rem;font-weight:500;color:var(--text-muted);">Typ</label>
+      <select
+        id="filter-type"
+        name="type"
+        data-testid="filter-type"
+        style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-surface);color:var(--text);font-size:0.9rem;"
+        aria-label="Typ filtern"
+      >
+        <option value="">Alle Typen</option>
+        <option value="vacation" {% if type == 'vacation' %}selected{% endif %}>Urlaub</option>
+        <option value="homeoffice" {% if type == 'homeoffice' %}selected{% endif %}>Homeoffice</option>
+        <option value="sick" {% if type == 'sick' %}selected{% endif %}>Krankmeldung</option>
+      </select>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label for="filter-sort" style="font-size:0.8rem;font-weight:500;color:var(--text-muted);">Sortierung</label>
+      <select
+        id="filter-sort"
+        name="sort"
+        data-testid="filter-sort"
+        style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-surface);color:var(--text);font-size:0.9rem;"
+        aria-label="Sortierung wählen"
+      >
+        <option value="">Standard</option>
+        <option value="start_date" {% if sort == 'start_date' %}selected{% endif %}>Startdatum ↑</option>
+        <option value="-start_date" {% if sort == '-start_date' %}selected{% endif %}>Startdatum ↓</option>
+        <option value="end_date" {% if sort == 'end_date' %}selected{% endif %}>Enddatum ↑</option>
+        <option value="-end_date" {% if sort == '-end_date' %}selected{% endif %}>Enddatum ↓</option>
+        <option value="days" {% if sort == 'days' %}selected{% endif %}>Tage ↑</option>
+        <option value="-days" {% if sort == '-days' %}selected{% endif %}>Tage ↓</option>
+        <option value="status" {% if sort == 'status' %}selected{% endif %}>Status A–Z</option>
+      </select>
+    </div>
+
+    <div style="display:flex;align-items:flex-end;">
+      <button type="submit"
+              class="btn btn-primary"
+              data-testid="filter-submit"
+              aria-label="Filter anwenden">
+        Filtern
+      </button>
+    </div>
+  </form>
+
+  <!-- Leave-request list table -->
+  <div data-testid="leave-request-list"
+       style="background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+    {% if leave_requests %}
+    <table style="width:100%;border-collapse:collapse;" aria-label="Abwesenheitsanträge">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border);background:var(--bg);">
+          <th style="padding:10px 16px;text-align:left;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">Mitarbeitende/r</th>
+          <th style="padding:10px 16px;text-align:left;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">Typ</th>
+          <th style="padding:10px 16px;text-align:left;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">Von</th>
+          <th style="padding:10px 16px;text-align:left;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">Bis</th>
+          <th style="padding:10px 16px;text-align:right;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">Tage</th>
+          <th style="padding:10px 16px;text-align:left;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">Status</th>
+          <th style="padding:10px 16px;text-align:right;font-size:0.8rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">Aktionen</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for lr in leave_requests %}
+        <tr style="border-bottom:1px solid var(--border);" data-testid="leave-request-row-{{ lr.id }}">
+          <td style="padding:12px 16px;">
+            {% if employees_map[lr.employee_id] is defined %}
+              {{ employees_map[lr.employee_id].name }}
+            {% else %}
+              #{{ lr.employee_id }}
+            {% endif %}
+          </td>
+          <td style="padding:12px 16px;">
+            {% if lr.type == 'vacation' %}Urlaub
+            {% elif lr.type == 'homeoffice' %}Homeoffice
+            {% elif lr.type == 'sick' %}Krankmeldung
+            {% else %}{{ lr.type }}{% endif %}
+          </td>
+          <td style="padding:12px 16px;">{{ lr.start_date }}</td>
+          <td style="padding:12px 16px;">{{ lr.end_date }}</td>
+          <td style="padding:12px 16px;text-align:right;">{{ lr.days }}</td>
+          <td style="padding:12px 16px;">
+            <span data-testid="leave-request-status-{{ lr.id }}"
+                  style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:0.8rem;font-weight:600;
+                  {% if lr.status == 'approved' %}background:#d1fae5;color:#065f46;
+                  {% elif lr.status == 'rejected' %}background:#fee2e2;color:#991b1b;
+                  {% elif lr.status == 'submitted' %}background:#dbeafe;color:#1e40af;
+                  {% elif lr.status == 'cancelled' %}background:#f3f4f6;color:#6b7280;
+                  {% else %}background:#fef9c3;color:#854d0e;{% endif %}">
+              {% if lr.status == 'draft' %}Entwurf
+              {% elif lr.status == 'submitted' %}Eingereicht
+              {% elif lr.status == 'approved' %}Genehmigt
+              {% elif lr.status == 'rejected' %}Abgelehnt
+              {% elif lr.status == 'cancelled' %}Storniert
+              {% else %}{{ lr.status }}{% endif %}
+            </span>
+          </td>
+          <td style="padding:12px 16px;text-align:right;">
+            <a href="/leave-requests/{{ lr.id }}"
+               class="btn btn-secondary"
+               data-testid="leave-request-detail-link"
+               style="font-size:0.8rem;padding:4px 10px;"
+               aria-label="Antrag {{ lr.id }} anzeigen">
+              Details
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="padding:40px;text-align:center;color:var(--text-muted);"
+         data-testid="leave-request-empty">
+      Keine Anträge gefunden.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Pagination -->
+  {% if current_page > 1 or leave_requests|length == page_size %}
+  <nav style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end;"
+       aria-label="Seitennavigation"
+       data-testid="leave-request-pagination">
+    {% if current_page > 1 %}
+    <a href="/leave-requests?q={{ q }}&status={{ status }}&type={{ type }}&employee_id={{ employee_id }}&sort={{ sort }}&page={{ current_page - 1 }}"
+       class="btn btn-secondary"
+       data-testid="page-prev"
+       aria-label="Vorherige Seite">← Zurück</a>
+    {% endif %}
+    <span style="display:flex;align-items:center;padding:0 8px;font-size:0.9rem;color:var(--text-muted);">
+      Seite {{ current_page }}
+    </span>
+    {% if leave_requests|length == page_size %}
+    <a href="/leave-requests?q={{ q }}&status={{ status }}&type={{ type }}&employee_id={{ employee_id }}&sort={{ sort }}&page={{ current_page + 1 }}"
+       class="btn btn-secondary"
+       data-testid="page-next"
+       aria-label="Nächste Seite">Weiter →</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+
+</section>
+{% endblock %}
