@@ -5,11 +5,53 @@ at the system level, independent of the HTTP layer.
 """
 from __future__ import annotations
 
+import logging
 from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
+
+# ---------------------------------------------------------------------------
+# Audit logging
+# ---------------------------------------------------------------------------
+
+audit_logger = logging.getLogger("leavegate.audit")
+
+
+def audit_log(operation: str, resource: str, resource_id: int | str | None = None, actor: str = "system", **kwargs: object) -> None:
+    """Write a structured audit log entry for write operations.
+
+    Parameters
+    ----------
+    operation:
+        The write operation performed (e.g. ``"create"``, ``"update"``, ``"delete"``,
+        ``"status_transition"``).
+    resource:
+        The domain resource type (e.g. ``"leave_request"``, ``"employee"``).
+    resource_id:
+        The primary key of the affected resource (``None`` for bulk operations).
+    actor:
+        The username or role performing the action. Defaults to ``"system"``.
+    **kwargs:
+        Additional context fields (e.g. ``from_status``, ``to_status``).
+
+    Notes
+    -----
+    Concrete retention rules and log sink configuration are deferred to a
+    later refinement.  The hook is in place so that all write paths are
+    already instrumented.
+    """
+    extra: dict = {"operation": operation, "resource": resource, "resource_id": resource_id, "actor": actor, **kwargs}
+    audit_logger.info(
+        "AUDIT operation=%s resource=%s id=%s actor=%s extra=%s",
+        operation,
+        resource,
+        resource_id,
+        actor,
+        kwargs,
+        extra=extra,
+    )
 
 # ---------------------------------------------------------------------------
 # State machine
