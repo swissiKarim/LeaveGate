@@ -1,5 +1,4 @@
 """Tests for the dashboard KPI route (US-11)."""
-import pytest
 from datetime import date
 
 

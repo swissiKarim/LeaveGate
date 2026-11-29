@@ -15,7 +15,7 @@ for path in ["/", "/dashboard"]:
             results[path] = resp.status
     except urllib.error.HTTPError as e:
         results[path] = e.code
-    except Exception as e:
+    except Exception:
         results[path] = 0
 
 # SC-1 then: status equals 200 — use the / route as primary status

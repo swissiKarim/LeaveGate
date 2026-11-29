@@ -222,6 +222,7 @@ async def admin_ping(
 def _get_dashboard_kpis(db: Session) -> dict:
     """Compute KPI values server-side from the database."""
     from datetime import date as _date
+
     from app.models import Employee, LeaveRequest
 
     today = _date.today()
