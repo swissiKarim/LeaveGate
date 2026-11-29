@@ -498,5 +498,363 @@
   </div><!-- /.app-shell -->
 
   {% block extra_scripts %}{% endblock %}
+
+  <!-- =====================================================
+       Modal "Neuer Antrag"
+  ===================================================== -->
+  <style>
+    /* Modal backdrop */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 500;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    /* Modal panel */
+    .modal {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+      position: relative;
+    }
+
+    .modal__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .modal__title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .modal__close {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      padding: 4px;
+      border-radius: var(--radius);
+      line-height: 1;
+    }
+    .modal__close:hover { color: var(--text); }
+    .modal__close:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .modal__field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 16px;
+    }
+
+    .modal__label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .modal__input {
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: var(--font-system);
+    }
+    .modal__input:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
+
+    .modal__error {
+      display: none;
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      margin-bottom: 14px;
+    }
+    .modal__error.is-visible { display: block; }
+
+    .modal__actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+
+    /* Toast */
+    .toast {
+      display: none;
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      z-index: 600;
+      background: #16a34a;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: var(--radius);
+      font-size: 0.95rem;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+      min-width: 220px;
+    }
+    .toast.is-visible { display: block; }
+  </style>
+
+  <!-- Modal markup -->
+  <div id="new-request-backdrop"
+       class="modal-backdrop"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="modal-heading"
+       aria-hidden="true">
+    <div class="modal" id="new-request-modal">
+      <div class="modal__header">
+        <h2 class="modal__title" id="modal-heading">Neuer Antrag</h2>
+        <button type="button"
+                class="modal__close"
+                data-testid="modal-close"
+                aria-label="Modal schließen"
+                onclick="closeNewRequestModal()">
+          <!-- Inline SVG: X icon -->
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+               xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal__error" id="modal-error" data-testid="modal-error" role="alert"></div>
+
+      <form id="new-request-form" novalidate>
+        <div class="modal__field">
+          <label class="modal__label" for="modal-type-input">Typ</label>
+          <select id="modal-type-input"
+                  name="type"
+                  class="modal__input"
+                  data-testid="modal-type"
+                  required
+                  aria-required="true">
+            <option value="">– bitte wählen –</option>
+            <option value="vacation">Urlaub</option>
+            <option value="homeoffice">Homeoffice</option>
+            <option value="sick">Krankmeldung</option>
+          </select>
+        </div>
+
+        <div class="modal__field">
+          <label class="modal__label" for="modal-start-date-input">Startdatum</label>
+          <input type="date"
+                 id="modal-start-date-input"
+                 name="start_date"
+                 class="modal__input"
+                 data-testid="modal-start-date"
+                 required
+                 aria-required="true" />
+        </div>
+
+        <div class="modal__field">
+          <label class="modal__label" for="modal-end-date-input">Enddatum</label>
+          <input type="date"
+                 id="modal-end-date-input"
+                 name="end_date"
+                 class="modal__input"
+                 data-testid="modal-end-date"
+                 required
+                 aria-required="true" />
+        </div>
+
+        <div class="modal__field">
+          <label class="modal__label" for="modal-reason-input">Begründung</label>
+          <textarea id="modal-reason-input"
+                    name="reason"
+                    class="modal__input"
+                    data-testid="modal-reason"
+                    rows="3"
+                    aria-label="Begründung"></textarea>
+        </div>
+
+        <div class="modal__actions">
+          <button type="button"
+                  class="btn btn-secondary"
+                  data-testid="modal-cancel"
+                  onclick="closeNewRequestModal()">
+            Abbrechen
+          </button>
+          <button type="submit"
+                  class="btn btn-primary"
+                  data-testid="modal-submit">
+            Speichern
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast-success"
+       class="toast"
+       data-testid="toast-success"
+       role="status"
+       aria-live="polite">
+    Antrag erfolgreich gespeichert!
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var backdrop = document.getElementById('new-request-backdrop');
+      var modal    = document.getElementById('new-request-modal');
+      var form     = document.getElementById('new-request-form');
+      var errorBox = document.getElementById('modal-error');
+      var toast    = document.getElementById('toast-success');
+
+      // Elements that can receive focus inside the modal
+      var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+      var _previousFocus = null;
+
+      function getFocusable() {
+        return Array.from(modal.querySelectorAll(FOCUSABLE));
+      }
+
+      /* Focus-trap: keep Tab/Shift-Tab within the modal */
+      function trapFocus(e) {
+        if (e.key !== 'Tab') return;
+        var focusable = getFocusable();
+        if (!focusable.length) { e.preventDefault(); return; }
+        var first = focusable[0];
+        var last  = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+
+      /* Esc key closes the modal */
+      function handleKeydown(e) {
+        if (e.key === 'Escape') {
+          closeNewRequestModal();
+        } else {
+          trapFocus(e);
+        }
+      }
+
+      /* Open */
+      window.openNewRequestModal = function () {
+        _previousFocus = document.activeElement;
+        resetModal();
+        backdrop.classList.add('is-open');
+        backdrop.setAttribute('aria-hidden', 'false');
+        // Focus first focusable element (the type select)
+        var focusable = getFocusable();
+        if (focusable.length) focusable[0].focus();
+        document.addEventListener('keydown', handleKeydown);
+      };
+
+      /* Close */
+      window.closeNewRequestModal = function () {
+        backdrop.classList.remove('is-open');
+        backdrop.setAttribute('aria-hidden', 'true');
+        document.removeEventListener('keydown', handleKeydown);
+        if (_previousFocus) {
+          _previousFocus.focus();
+          _previousFocus = null;
+        }
+      };
+
+      function resetModal() {
+        form.reset();
+        errorBox.textContent = '';
+        errorBox.classList.remove('is-visible');
+      }
+
+      function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.classList.add('is-visible');
+      }
+
+      function showToast() {
+        toast.classList.add('is-visible');
+        setTimeout(function () {
+          toast.classList.remove('is-visible');
+        }, 4000);
+      }
+
+      /* Close on backdrop click (outside modal panel) */
+      backdrop.addEventListener('click', function (e) {
+        if (e.target === backdrop) {
+          closeNewRequestModal();
+        }
+      });
+
+      /* Form submit → POST /api/leave-requests */
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        errorBox.classList.remove('is-visible');
+
+        var data = {
+          employee_id: 1,   // default; adjust when user auth is available
+          type:        form.elements['type'].value,
+          start_date:  form.elements['start_date'].value,
+          end_date:    form.elements['end_date'].value,
+          reason:      form.elements['reason'].value || null,
+        };
+
+        fetch('/api/leave-requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        })
+        .then(function (resp) {
+          return resp.json().then(function (body) {
+            return { status: resp.status, body: body };
+          });
+        })
+        .then(function (r) {
+          if (r.status === 201) {
+            closeNewRequestModal();
+            showToast();
+          } else {
+            var msg = (r.body && (r.body.error || r.body.detail)) || 'Unbekannter Fehler';
+            showError(msg);
+          }
+        })
+        .catch(function (err) {
+          showError('Netzwerkfehler: ' + err.message);
+        });
+      });
+    })();
+  </script>
 </body>
 </html>

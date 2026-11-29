@@ -7,6 +7,14 @@
 <section aria-labelledby="leave-requests-heading">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
     <h2 id="leave-requests-heading" style="font-size:1.1rem;font-weight:600;">Anträge</h2>
+    <button type="button"
+            class="btn btn-primary"
+            data-testid="open-new-request-modal"
+            onclick="openNewRequestModal()"
+            aria-haspopup="dialog"
+            aria-label="Neuen Antrag erstellen">
+      + Neuer Antrag
+    </button>
   </div>
 
   <!-- Filter form – parameters are preserved in URL -->
