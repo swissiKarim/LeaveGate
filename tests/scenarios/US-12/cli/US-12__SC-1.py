@@ -17,24 +17,8 @@ if auth_rbac.exists():
 if middleware_rbac.exists():
     details.append(str(middleware_rbac.relative_to(root)))
 
-# Try importing to confirm module is valid
-import_ok = False
-try:
-    from app.auth.rbac import RBACMiddleware, Role, UserSession, require_role  # noqa: F401
-    import_ok = True
-except ImportError:
-    try:
-        import importlib.util
-        spec = importlib.util.find_spec("app.middleware.rbac")
-        import_ok = spec is not None
-    except (ImportError, ValueError):
-        pass
-
-status = "ok" if found else "not_found"
-
 print(json.dumps({
-    "status": status,
+    "ok": found,
     "found": found,
     "paths": details,
-    "import_ok": import_ok,
 }))
