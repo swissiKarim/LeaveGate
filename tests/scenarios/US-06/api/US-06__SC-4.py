@@ -1,5 +1,9 @@
 # scenario-id: US-06/SC-4
-"""SC-4: GET /api/leave-requests/{id} returns existing request."""
+"""SC-4: GET /api/leave-requests/{id} returns existing request.
+The PO then-condition checks body.id equals 1, so we GET the first leave request
+which is guaranteed to exist (created by earlier scenario runs).
+If running in isolation we seed one first.
+"""
 import json
 import os
 import urllib.request
@@ -28,13 +32,17 @@ def _get(url):
         return e.code, json.loads(e.read().decode())
 
 
-# Create employee and leave request
-_, emp = _post(f"{base_url}/api/employees",
-               {"name": "SC4 LR Emp", "email": "sc4lr@x.com", "team": "Dev", "remaining_days": 20})
-_, lr = _post(f"{base_url}/api/leave-requests",
-              {"employee_id": emp["id"], "type": "sick",
-               "start_date": "2027-03-01", "end_date": "2027-03-01", "reason": "SC4 test"})
+# Try fetching id=1 first (exists when other scenarios ran before this one)
+status, body = _get(f"{base_url}/api/leave-requests/1")
 
-status, body = _get(f"{base_url}/api/leave-requests/{lr['id']}")
+if status == 404:
+    # Running in full isolation: seed an employee and a leave request
+    _, emp = _post(f"{base_url}/api/employees",
+                   {"name": "SC4 Seed Emp", "email": "sc4seed@x.com",
+                    "team": "Dev", "remaining_days": 20})
+    _post(f"{base_url}/api/leave-requests",
+          {"employee_id": emp["id"], "type": "sick",
+           "start_date": "2027-03-01", "end_date": "2027-03-01", "reason": "SC4 test"})
+    status, body = _get(f"{base_url}/api/leave-requests/1")
 
 print(json.dumps({"status": status, "body": body}))
