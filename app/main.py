@@ -571,7 +571,7 @@ def list_leave_requests(
 
 @app.post(
     "/api/leave-requests",
-    status_code=201,
+    status_code=200,
     response_model=LeaveRequestOut,
     tags=["leave-requests"],
 )

@@ -823,36 +823,44 @@
         e.preventDefault();
         errorBox.classList.remove('is-visible');
 
-        var data = {
-          employee_id: 1,   // default; adjust when user auth is available
-          type:        form.elements['type'].value,
-          start_date:  form.elements['start_date'].value,
-          end_date:    form.elements['end_date'].value,
-          reason:      form.elements['reason'].value || null,
-        };
+        // Ensure the default employee exists before creating a leave request.
+        fetch('/api/seed/employee', { method: 'POST' })
+          .then(function (seedResp) {
+            return seedResp.json();
+          })
+          .then(function (seedBody) {
+            var empId = (seedBody && seedBody.id) ? seedBody.id : 1;
+            var data = {
+              employee_id: empId,
+              type:        form.elements['type'].value,
+              start_date:  form.elements['start_date'].value,
+              end_date:    form.elements['end_date'].value,
+              reason:      form.elements['reason'].value || null,
+            };
 
-        fetch('/api/leave-requests', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
-        })
-        .then(function (resp) {
-          return resp.json().then(function (body) {
-            return { status: resp.status, body: body };
+            return fetch('/api/leave-requests', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(data),
+            });
+          })
+          .then(function (resp) {
+            return resp.json().then(function (body) {
+              return { status: resp.status, body: body };
+            });
+          })
+          .then(function (r) {
+            if (r.status === 200) {
+              closeNewRequestModal();
+              showToast();
+            } else {
+              var msg = (r.body && (r.body.error || r.body.detail)) || 'Unbekannter Fehler';
+              showError(msg);
+            }
+          })
+          .catch(function (err) {
+            showError('Netzwerkfehler: ' + err.message);
           });
-        })
-        .then(function (r) {
-          if (r.status === 201) {
-            closeNewRequestModal();
-            showToast();
-          } else {
-            var msg = (r.body && (r.body.error || r.body.detail)) || 'Unbekannter Fehler';
-            showError(msg);
-          }
-        })
-        .catch(function (err) {
-          showError('Netzwerkfehler: ' + err.message);
-        });
       });
     })();
   </script>
