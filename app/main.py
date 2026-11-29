@@ -11,12 +11,20 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.auth.rbac import (
+    ADMIN_TOKEN,
+    RBACMiddleware,
+    Role,
+    UserSession,
+    require_role,
+)
 from app.database import get_db, init_db
 from app.services.leave_service import (
     BusinessRuleError,
     InvalidTransitionError,
     ValidationError,
     apply_transition,
+    audit_log,
     count_workdays,
     validate_new_leave_request,
 )
@@ -35,6 +43,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+app.add_middleware(RBACMiddleware)
 
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -154,6 +164,55 @@ async def generic_exception_handler(request: Request, exc: Exception) -> JSONRes
 @app.get("/health", tags=["ops"])
 async def health() -> dict:
     return {"status": "ok"}
+
+
+# ---------------------------------------------------------------------------
+# Auth – placeholder admin login (no external IdP in release 1)
+# ---------------------------------------------------------------------------
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    token: str
+    role: str
+
+
+#: Placeholder credential store – replace with real IdP in future releases.
+_PLACEHOLDER_CREDENTIALS: dict[str, tuple[str, str, str]] = {
+    # username -> (password, token, role)
+    "admin": ("admin", ADMIN_TOKEN, Role.admin),
+    "user":  ("user",  "user-placeholder-token", Role.user),
+}
+
+
+@app.post("/api/auth/login", response_model=LoginResponse, tags=["auth"])
+async def login(payload: LoginRequest) -> LoginResponse:
+    """Placeholder login endpoint.
+
+    Returns a bearer token for the given credentials.  No external IdP is
+    used in release 1; credentials and tokens are static placeholders.
+    """
+    entry = _PLACEHOLDER_CREDENTIALS.get(payload.username)
+    if entry is None or entry[0] != payload.password:
+        raise HTTPException(status_code=403, detail="Invalid credentials")
+    _, token, role = entry
+    return LoginResponse(token=token, role=role)
+
+
+# ---------------------------------------------------------------------------
+# Protected admin probe endpoint (confirms admin role has full access)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/admin/ping", tags=["auth"])
+async def admin_ping(
+    user: UserSession = Depends(require_role(Role.admin)),  # noqa: B008
+) -> dict:
+    """Lightweight endpoint that confirms admin access.  Returns 200 for admin
+    tokens and 403 for missing/insufficient credentials."""
+    return {"ok": True, "role": user.role}
 
 
 # ---------------------------------------------------------------------------
@@ -291,6 +350,7 @@ def create_employee(payload: EmployeeCreate, db: Session = Depends(get_db)):  # 
     db.add(emp)
     db.commit()
     db.refresh(emp)
+    audit_log("create", "employee", emp.id, name=emp.name, email=emp.email)
     return emp
 
 
@@ -309,11 +369,13 @@ def patch_employee(emp_id: int, payload: EmployeePatch, db: Session = Depends(ge
     emp = db.get(Employee, emp_id)
     if emp is None:
         raise HTTPException(status_code=404, detail="Employee not found")
-    for k, v in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    for k, v in updates.items():
         if v is not None:
             setattr(emp, k, v)
     db.commit()
     db.refresh(emp)
+    audit_log("update", "employee", emp.id, fields=list(updates.keys()))
     return emp
 
 
@@ -489,6 +551,7 @@ def create_leave_request(payload: LeaveRequestCreate, db: Session = Depends(get_
     db.add(lr)
     db.commit()
     db.refresh(lr)
+    audit_log("create", "leave_request", lr.id, employee_id=lr.employee_id, type=lr.type)
     return lr
 
 
@@ -539,6 +602,7 @@ def patch_leave_request(
         setattr(lr, k, v)
     db.commit()
     db.refresh(lr)
+    audit_log("update", "leave_request", lr.id, fields=list(updates.keys()))
     return lr
 
 
@@ -559,6 +623,7 @@ def transition_leave_request_status(
     if lr is None:
         raise HTTPException(status_code=404, detail="Leave request not found")
 
+    old_status = lr.status
     try:
         new_status = apply_transition(lr.status, payload.status)
     except InvalidTransitionError as exc:
@@ -567,6 +632,7 @@ def transition_leave_request_status(
     lr.status = new_status
     db.commit()
     db.refresh(lr)
+    audit_log("status_transition", "leave_request", lr.id, from_status=old_status, to_status=new_status)
     return lr
 
 
@@ -589,6 +655,7 @@ def delete_leave_request(lr_id: int, db: Session = Depends(get_db)):  # noqa: B0
         )
     db.delete(lr)
     db.commit()
+    audit_log("delete", "leave_request", lr_id)
     return {"deleted": True, "id": lr_id}
 
 

@@ -1,6 +1,7 @@
 schemaVersion: 4
 rationale: FastAPI LeaveGate app with SQLAlchemy models, auto-migration on startup,
-  unified error JSON for 4xx/5xx; API and UI scenarios require the web service
+  unified error JSON for 4xx/5xx; RBAC middleware in app/auth/; API and UI scenarios
+  require the web service
 components:
 - name: app
   path: .
@@ -25,6 +26,10 @@ definition_of_done:
 - GET /health antwortet auf Port 8080 (Dienst web)
 - Alle 4xx/5xx-Antworten liefern einheitliches Fehler-JSON
 - Employee UI-Seiten unter /employees, /employees/new, /employees/{id}, /employees/{id}/edit
+- RBAC-Middleware in app/auth/rbac.py mit Role, UserSession, require_role
+- Platzhalter-Admin-Login unter POST /api/auth/login
+- HTTP 403 fuer unauthorized Zugriffe im einheitlichen Fehler-JSON
+- Audit-Logging-Hooks in allen Write-Operationen der Domain Services
 network:
   needs: []
 services:
