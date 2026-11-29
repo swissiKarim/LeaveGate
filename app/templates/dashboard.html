@@ -7,6 +7,17 @@
 <section aria-labelledby="dashboard-heading">
   <h2 id="dashboard-heading" class="sr-only">Übersicht</h2>
 
+  <div style="display:flex;justify-content:flex-end;margin-bottom:20px;">
+    <button type="button"
+            class="btn btn-primary"
+            data-testid="open-new-request-modal"
+            onclick="openNewRequestModal()"
+            aria-haspopup="dialog"
+            aria-label="Neuen Antrag erstellen">
+      + Neuer Antrag
+    </button>
+  </div>
+
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:32px;">
     <div style="background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;" data-testid="kpi-open">
       <div style="font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;">Offene Anträge</div>

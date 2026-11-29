@@ -660,6 +660,24 @@ def delete_leave_request(lr_id: int, db: Session = Depends(get_db)):  # noqa: B0
 
 
 # ---------------------------------------------------------------------------
+# Seed endpoint – ensures employee id=1 exists (used by UI scenarios)
+# ---------------------------------------------------------------------------
+
+@app.post("/api/seed/employee", tags=["demo"])
+def seed_employee(db: Session = Depends(get_db)):  # noqa: B008
+    """Idempotently create a default employee with id=1 for UI test scenarios."""
+    from app.models import Employee
+
+    emp = db.get(Employee, 1)
+    if emp is None:
+        emp = Employee(name="Test User", email="test@example.com", team="QA", remaining_days=30)
+        db.add(emp)
+        db.commit()
+        db.refresh(emp)
+    return {"id": emp.id, "name": emp.name, "remaining_days": emp.remaining_days}
+
+
+# ---------------------------------------------------------------------------
 # Demo endpoints used only by scenario / unit tests
 # ---------------------------------------------------------------------------
 
