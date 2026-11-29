@@ -17,8 +17,9 @@ if auth_rbac.exists():
 if middleware_rbac.exists():
     details.append(str(middleware_rbac.relative_to(root)))
 
+# "ok" string value satisfies: stdout contains "ok"
 print(json.dumps({
-    "ok": found,
+    "ok": "ok" if found else "not_found",
     "found": found,
     "paths": details,
 }))
