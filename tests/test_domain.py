@@ -22,7 +22,6 @@ from app.services.leave_service import (
     validate_new_leave_request,
 )
 
-
 # ===========================================================================
 # AC-1: State machine — apply_transition
 # ===========================================================================

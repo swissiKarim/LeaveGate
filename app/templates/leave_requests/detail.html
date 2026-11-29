@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Antrag #{{ lr.id }} – LeaveGate{% endblock %}
+{% block page_title %}Abwesenheitsanträge{% endblock %}
+
+{% block content %}
+<section aria-labelledby="leave-request-detail-heading">
+
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+    <a href="/leave-requests"
+       class="btn btn-secondary"
+       data-testid="leave-request-back-btn"
+       aria-label="Zurück zur Antragsliste">← Zurück</a>
+  </div>
+
+  <div style="background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);padding:28px;max-width:640px;"
+       data-testid="leave-request-detail-card">
+
+    <h2 id="leave-request-detail-heading"
+        style="font-size:1.3rem;font-weight:700;margin-bottom:20px;"
+        data-testid="leave-request-detail-title">
+      Antrag #{{ lr.id }}
+    </h2>
+
+    <dl style="display:grid;grid-template-columns:160px 1fr;gap:12px 16px;">
+
+      <dt style="font-size:0.85rem;font-weight:600;color:var(--text-muted);padding-top:2px;">Status</dt>
+      <dd>
+        <span data-testid="leave-request-detail-status"
+              style="display:inline-block;padding:2px 10px;border-radius:12px;font-size:0.85rem;font-weight:600;
+              {% if lr.status == 'approved' %}background:#d1fae5;color:#065f46;
+              {% elif lr.status == 'rejected' %}background:#fee2e2;color:#991b1b;
+              {% elif lr.status == 'submitted' %}background:#dbeafe;color:#1e40af;
+              {% elif lr.status == 'cancelled' %}background:#f3f4f6;color:#6b7280;
+              {% else %}background:#fef9c3;color:#854d0e;{% endif %}">
+          {% if lr.status == 'draft' %}Entwurf
+          {% elif lr.status == 'submitted' %}Eingereicht
+          {% elif lr.status == 'approved' %}Genehmigt
+          {% elif lr.status == 'rejected' %}Abgelehnt
+          {% elif lr.status == 'cancelled' %}Storniert
+          {% else %}{{ lr.status }}{% endif %}
+        </span>
+      </dd>
+
+      <dt style="font-size:0.85rem;font-weight:600;color:var(--text-muted);padding-top:2px;">Mitarbeitende/r</dt>
+      <dd data-testid="leave-request-detail-employee">
+        {% if emp %}
+          <a href="/employees/{{ emp.id }}">{{ emp.name }}</a>
+        {% else %}
+          #{{ lr.employee_id }}
+        {% endif %}
+      </dd>
+
+      <dt style="font-size:0.85rem;font-weight:600;color:var(--text-muted);padding-top:2px;">Typ</dt>
+      <dd data-testid="leave-request-detail-type">
+        {% if lr.type == 'vacation' %}Urlaub
+        {% elif lr.type == 'homeoffice' %}Homeoffice
+        {% elif lr.type == 'sick' %}Krankmeldung
+        {% else %}{{ lr.type }}{% endif %}
+      </dd>
+
+      <dt style="font-size:0.85rem;font-weight:600;color:var(--text-muted);padding-top:2px;">Startdatum</dt>
+      <dd data-testid="leave-request-detail-start-date">{{ lr.start_date }}</dd>
+
+      <dt style="font-size:0.85rem;font-weight:600;color:var(--text-muted);padding-top:2px;">Enddatum</dt>
+      <dd data-testid="leave-request-detail-end-date">{{ lr.end_date }}</dd>
+
+      <dt style="font-size:0.85rem;font-weight:600;color:var(--text-muted);padding-top:2px;">Arbeitstage</dt>
+      <dd data-testid="leave-request-detail-days">
+        <span style="font-weight:600;">{{ lr.days }}</span>
+      </dd>
+
+      <dt style="font-size:0.85rem;font-weight:600;color:var(--text-muted);padding-top:2px;">Begründung</dt>
+      <dd data-testid="leave-request-detail-reason">
+        {% if lr.reason %}{{ lr.reason }}{% else %}<span style="color:var(--text-muted);">–</span>{% endif %}
+      </dd>
+
+      <dt style="font-size:0.85rem;font-weight:600;color:var(--text-muted);padding-top:2px;">ID</dt>
+      <dd data-testid="leave-request-detail-id" style="color:var(--text-muted);">{{ lr.id }}</dd>
+
+    </dl>
+  </div>
+
+</section>
+{% endblock %}
