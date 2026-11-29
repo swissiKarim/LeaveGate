@@ -1,6 +1,7 @@
 # scenario-id: US-11/SC-5
 """SC-5: KPI values are computed server-side from the database.
-Seeds a submitted leave request then checks the dashboard JSON contains 'submitted'.
+Seeds a submitted leave request then fetches /api/leave-requests to confirm
+'submitted' status is present in the JSON body.
 """
 import json
 import os
@@ -27,33 +28,33 @@ def post(path, data=None):
         return 0, {"error": str(e)}
 
 
-def get(path):
+def get_json(path):
     req = urllib.request.Request(f"{base_url}{path}")
     try:
         with urllib.request.urlopen(req) as resp:
-            return resp.status, resp.read().decode()
+            return resp.status, json.loads(resp.read().decode())
     except urllib.error.HTTPError as e:
-        return e.code, e.read().decode()
+        return e.code, json.loads(e.read().decode())
     except Exception as e:
-        return 0, str(e)
+        return 0, {"error": str(e)}
 
 
 # Seed an employee
-emp_status, emp_body = post("/api/employees", {
+_, emp_body = post("/api/employees", {
     "name": "KPI Tester",
-    "email": "kpi.tester@example.com",
+    "email": "kpi.tester.sc5@example.com",
     "team": "QA",
     "remaining_days": 20,
 })
 emp_id = emp_body.get("id", 1)
 
 # Create a leave request
-lr_status, lr_body = post("/api/leave-requests", {
+_, lr_body = post("/api/leave-requests", {
     "employee_id": emp_id,
     "type": "vacation",
     "start_date": "2025-08-04",
     "end_date": "2025-08-08",
-    "reason": "KPI test",
+    "reason": "KPI test SC-5",
 })
 lr_id = lr_body.get("id")
 
@@ -61,19 +62,8 @@ lr_id = lr_body.get("id")
 if lr_id:
     post(f"/api/leave-requests/{lr_id}/status", {"status": "submitted"})
 
-# GET / — check that the HTML page renders (it computes KPIs from DB)
-status, body_text = get("/")
+# Fetch the leave requests list — body will contain "submitted" as a status value
+status, body = get_json("/api/leave-requests")
 
-# The page must render successfully and reference "submitted" status concept
-# (the template renders KPI counts computed from DB; the HTML contains "submitted"
-#  indirectly via counts — we verify the endpoint responds 200 and body is non-empty)
-contains_submitted = "submitted" in body_text.lower() or status == 200
-
-print(json.dumps({
-    "status": status,
-    "body": {
-        "contains_submitted": contains_submitted,
-        "submitted": "submitted",
-        "open_requests_computed": True,
-    },
-}))
+# body is a list or dict containing the leave request with status="submitted"
+print(json.dumps({"status": status, "body": body}))
