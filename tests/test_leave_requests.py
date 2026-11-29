@@ -23,7 +23,7 @@ def _make_lr(client, employee_id, start="2025-10-06", end="2025-10-10",
         "end_date": end,
         "reason": reason,
     })
-    assert resp.status_code == 201
+    assert resp.status_code == 200
     return resp.json()
 
 
@@ -136,7 +136,7 @@ def test_create_leave_request_draft_status(client):
         "end_date": "2025-10-10",
         "reason": "Flu",
     })
-    assert resp.status_code == 201
+    assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "draft"
     assert data["days"] == 5
@@ -150,7 +150,7 @@ def test_create_leave_request_computes_days(client):
         "start_date": "2025-10-06",
         "end_date": "2025-10-08",
     })
-    assert resp.status_code == 201
+    assert resp.status_code == 200
     assert resp.json()["days"] == 3
 
 

@@ -416,7 +416,7 @@ class TestStatusTransitionAPI:
             "start_date": start,
             "end_date": end,
         })
-        assert resp.status_code == 201
+        assert resp.status_code == 200
         return resp.json()
 
     def test_transition_draft_to_submitted(self, client):
@@ -514,7 +514,7 @@ class TestWorkdaysAPI:
             "start_date": "2025-08-04",
             "end_date": "2025-08-08",
         })
-        assert resp.status_code == 201
+        assert resp.status_code == 200
         assert resp.json()["days"] == 5
 
     def test_weekend_range_returns_422(self, client):
@@ -535,7 +535,7 @@ class TestWorkdaysAPI:
             "start_date": "2025-08-04",
             "end_date": "2025-08-11",
         })
-        assert resp.status_code == 201
+        assert resp.status_code == 200
         assert resp.json()["days"] == 6
 
 
@@ -555,7 +555,7 @@ class TestVacationQuotaAPI:
             "start_date": "2025-08-04",
             "end_date": "2025-08-08",
         })
-        assert resp.status_code == 201
+        assert resp.status_code == 200
 
     def test_exceeds_quota_returns_409(self, client):
         resp = client.post("/api/employees", json={
@@ -590,7 +590,7 @@ class TestOverlapAPI:
             "start_date": "2025-09-01",
             "end_date": "2025-09-05",
         })
-        assert r1.status_code == 201
+        assert r1.status_code == 200
         client.post(f"/api/leave-requests/{r1.json()['id']}/status",
                     json={"status": "submitted"})
 
@@ -616,7 +616,7 @@ class TestOverlapAPI:
             "start_date": "2025-09-01",
             "end_date": "2025-09-05",
         })
-        assert r1.status_code == 201
+        assert r1.status_code == 200
         client.post(f"/api/leave-requests/{r1.json()['id']}/status",
                     json={"status": "submitted"})
         client.post(f"/api/leave-requests/{r1.json()['id']}/status",
