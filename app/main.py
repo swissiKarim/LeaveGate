@@ -219,11 +219,72 @@ async def admin_ping(
 # Dashboard UI
 # ---------------------------------------------------------------------------
 
+def _get_dashboard_kpis(db: Session) -> dict:
+    """Compute KPI values server-side from the database."""
+    from datetime import date as _date
+    from app.models import Employee, LeaveRequest
+
+    today = _date.today()
+    year = today.year
+    month = today.month
+
+    # Offene Anträge: status in (submitted)
+    open_requests = db.query(LeaveRequest).filter(
+        LeaveRequest.status == "submitted"
+    ).count()
+
+    # Im Monat genehmigte Anträge
+    approved_month = db.query(LeaveRequest).filter(
+        LeaveRequest.status == "approved",
+        LeaveRequest.start_date >= _date(year, month, 1),
+        LeaveRequest.start_date <= today,
+    ).count()
+
+    # Im Monat abgelehnte Anträge
+    rejected_month = db.query(LeaveRequest).filter(
+        LeaveRequest.status == "rejected",
+        LeaveRequest.start_date >= _date(year, month, 1),
+        LeaveRequest.start_date <= today,
+    ).count()
+
+    # Mitarbeitende mit weniger als 5 Resturlaubstagen
+    low_remaining_days = db.query(Employee).filter(
+        Employee.remaining_days < 5
+    ).count()
+
+    # Anträge nach Typ für das Balkendiagramm
+    types = ["vacation", "homeoffice", "sick"]
+    by_type = {}
+    for t in types:
+        by_type[t] = db.query(LeaveRequest).filter(LeaveRequest.type == t).count()
+
+    return {
+        "open_requests": open_requests,
+        "approved_month": approved_month,
+        "rejected_month": rejected_month,
+        "low_remaining_days": low_remaining_days,
+        "by_type": by_type,
+    }
+
+
 @app.get("/", response_class=HTMLResponse, tags=["ui"])
 @app.get("/dashboard", response_class=HTMLResponse, tags=["ui"])
-async def dashboard(request: Request):
+def dashboard(request: Request, db: Session = Depends(get_db)):  # noqa: B008
+    kpis = _get_dashboard_kpis(db)
+    # Compute SVG bar heights (max 80px, min 4px when count > 0)
+    max_count = max(kpis["by_type"].values(), default=1) or 1
+    bar_heights = {
+        t: max(4, int(80 * c / max_count)) if c > 0 else 0
+        for t, c in kpis["by_type"].items()
+    }
     return templates.TemplateResponse(
-        request, "dashboard.html", {"page": "dashboard"}
+        request,
+        "dashboard.html",
+        {
+            "page": "dashboard",
+            "kpis": kpis,
+            "bar_heights": bar_heights,
+        },
     )
 
 
