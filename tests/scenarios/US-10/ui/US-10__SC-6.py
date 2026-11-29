@@ -1,33 +1,47 @@
 # scenario-id: US-10/SC-6
 """SC-6: API error (409) is displayed in modal."""
 import json
+import urllib.request
 
-import requests as _requests
 from asb_ui import page_session, screenshot
+
+
+def _post(url, data):
+    body = json.dumps(data).encode()
+    req = urllib.request.Request(
+        url,
+        method="POST",
+        headers={"Content-Type": "application/json"},
+        data=body,
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
 
 with page_session() as (page, base_url):
     # Ensure a default employee (id=1) exists
-    _requests.post(f"{base_url}/api/seed/employee", timeout=10)
+    _post(f"{base_url}/api/seed/employee", {})
 
-    # Pre-create a submitted leave request for the same date range to trigger 409
-    # First create as draft, then submit it
-    create_resp = _requests.post(
+    # Pre-create a leave request for the conflicting date range
+    status, body = _post(
         f"{base_url}/api/leave-requests",
-        json={
+        {
             "employee_id": 1,
             "type": "homeoffice",
             "start_date": "2025-08-04",
             "end_date": "2025-08-08",
             "reason": "Pre-existing",
         },
-        timeout=10,
     )
-    if create_resp.status_code == 201:
-        lr_id = create_resp.json()["id"]
-        _requests.post(
+    if status == 201:
+        lr_id = body["id"]
+        # Transition to submitted so overlap check triggers 409
+        _post(
             f"{base_url}/api/leave-requests/{lr_id}/status",
-            json={"status": "submitted"},
-            timeout=10,
+            {"status": "submitted"},
         )
 
     page.goto(base_url + "/")

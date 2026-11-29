@@ -1,13 +1,21 @@
 # scenario-id: US-10/SC-5
 """SC-5: Successful save shows toast and closes modal."""
 import json
+import urllib.request
 
-import requests as _requests
 from asb_ui import page_session, screenshot
 
 with page_session() as (page, base_url):
     # Ensure a default employee (id=1) exists so the POST can succeed
-    _requests.post(f"{base_url}/api/seed/employee", timeout=10)
+    urllib.request.urlopen(
+        urllib.request.Request(
+            f"{base_url}/api/seed/employee",
+            method="POST",
+            headers={"Content-Type": "application/json"},
+            data=b"{}",
+        ),
+        timeout=10,
+    )
 
     page.goto(base_url + "/")
     page.wait_for_load_state("networkidle")
