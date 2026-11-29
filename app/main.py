@@ -321,10 +321,50 @@ def patch_employee(emp_id: int, payload: EmployeePatch, db: Session = Depends(ge
 # Leave Requests API
 # ---------------------------------------------------------------------------
 
+class LeaveRequestPatch(BaseModel):
+    type: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    reason: str | None = None
+
+
 @app.get("/api/leave-requests", tags=["leave-requests"])
-def list_leave_requests(db: Session = Depends(get_db)):  # noqa: B008
+def list_leave_requests(
+    q: str | None = None,
+    status: str | None = None,
+    type: str | None = None,
+    employee_id: int | None = None,
+    sort: str | None = None,
+    page: int = 1,
+    db: Session = Depends(get_db),  # noqa: B008
+):
     from app.models import LeaveRequest
-    return db.query(LeaveRequest).all()
+
+    page_size = 20
+    query = db.query(LeaveRequest)
+    if q:
+        like = f"%{q}%"
+        query = query.filter(LeaveRequest.reason.ilike(like))
+    if status:
+        query = query.filter(LeaveRequest.status == status)
+    if type:
+        query = query.filter(LeaveRequest.type == type)
+    if employee_id is not None:
+        query = query.filter(LeaveRequest.employee_id == employee_id)
+    if sort:
+        col = sort.lstrip("-")
+        col_attr = getattr(LeaveRequest, col, None)
+        if col_attr is not None:
+            query = query.order_by(col_attr.desc() if sort.startswith("-") else col_attr)
+    total = query.count()
+    offset = (max(page, 1) - 1) * page_size
+    items = query.offset(offset).limit(page_size).all()
+    return {
+        "items": [LeaveRequestOut.model_validate(lr) for lr in items],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
 
 
 @app.post(
@@ -387,6 +427,43 @@ def get_leave_request(lr_id: int, db: Session = Depends(get_db)):  # noqa: B008
     return lr
 
 
+@app.patch(
+    "/api/leave-requests/{lr_id}",
+    response_model=LeaveRequestOut,
+    tags=["leave-requests"],
+)
+def patch_leave_request(
+    lr_id: int,
+    payload: LeaveRequestPatch,
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    """Update editable fields of a draft leave request (AC-4)."""
+    from app.models import LeaveRequest
+
+    lr = db.get(LeaveRequest, lr_id)
+    if lr is None:
+        raise HTTPException(status_code=404, detail="Leave request not found")
+    if lr.status != "draft":
+        return JSONResponse(
+            status_code=409,
+            content={"error": f"Only draft requests may be edited (current status: '{lr.status}')."},
+        )
+    updates = payload.model_dump(exclude_unset=True)
+    # Recompute days if dates change
+    new_start = updates.get("start_date", lr.start_date)
+    new_end = updates.get("end_date", lr.end_date)
+    if "start_date" in updates or "end_date" in updates:
+        try:
+            updates["days"] = count_workdays(new_start, new_end)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    for k, v in updates.items():
+        setattr(lr, k, v)
+    db.commit()
+    db.refresh(lr)
+    return lr
+
+
 @app.post(
     "/api/leave-requests/{lr_id}/status",
     response_model=LeaveRequestOut,
@@ -417,11 +494,11 @@ def transition_leave_request_status(
 
 @app.delete(
     "/api/leave-requests/{lr_id}",
-    status_code=204,
+    status_code=200,
     tags=["leave-requests"],
 )
 def delete_leave_request(lr_id: int, db: Session = Depends(get_db)):  # noqa: B008
-    """Only draft requests may be deleted."""
+    """Only draft requests may be deleted (AC-5)."""
     from app.models import LeaveRequest
 
     lr = db.get(LeaveRequest, lr_id)
@@ -434,6 +511,7 @@ def delete_leave_request(lr_id: int, db: Session = Depends(get_db)):  # noqa: B0
         )
     db.delete(lr)
     db.commit()
+    return {"deleted": True, "id": lr_id}
 
 
 # ---------------------------------------------------------------------------
