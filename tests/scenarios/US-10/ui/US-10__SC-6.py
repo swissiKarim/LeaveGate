@@ -36,7 +36,7 @@ with page_session() as (page, base_url):
             "reason": "Pre-existing",
         },
     )
-    if status == 201:
+    if status in (200, 201):
         lr_id = body["id"]
         # Transition to submitted so overlap check triggers 409
         _post(
